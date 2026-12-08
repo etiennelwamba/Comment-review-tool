@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Comment Reviewer</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="frame masthead-inner">
+      <div class="brand"><span class="brand-icon" aria-hidden="true"><span></span><span></span></span>Comment Reviewer</div>
+      <div class="workspace"><span></span>Local workspace</div>
+    </div>
+  </header>
+
+  <main class="frame">
+    <nav class="stages" aria-label="Review progress">
+      <ol>
+        <li id="stage-import" aria-current="step"><span class="step">1</span><span>Import</span></li>
+        <li id="stage-review"><span class="step">2</span><span>Review</span></li>
+        <li id="stage-report"><span class="step">3</span><span>Report</span></li>
+      </ol>
+    </nav>
+
+    <section id="import-screen" aria-labelledby="import-title">
+      <div class="page-heading">
+        <h1 id="import-title" tabindex="-1">Start a review</h1>
+        <p>Bring Word and Excel feedback into one queue, grouped by topic.</p>
+      </div>
+      <form id="import-form" novalidate>
+        <div class="import-grid">
+          <section class="card" aria-labelledby="files-title">
+            <h2 id="files-title">Source files</h2>
+            <p class="secondary">Add any combination of Word documents and Excel workbooks.</p>
+            <label class="drop-zone" id="drop-zone" for="files">
+              <span class="upload-icon" aria-hidden="true">↑</span>
+              <strong>Drop your files here</strong>
+              <span><span class="browse">Browse files</span> or drag and drop</span>
+              <small>.docx and .xlsx</small>
+              <input id="files" type="file" accept=".docx,.xlsx" multiple>
+            </label>
+            <ul id="file-list" class="files" aria-label="Files to import" hidden></ul>
+            <div class="field import-mode">
+              <label for="mode">Comments to import</label>
+              <select id="mode" aria-describedby="mode-help">
+                <option value="auto">Detect comments automatically</option>
+                <option value="all">Include every text entry</option>
+                <option value="marked">Use built-in comments and comment columns</option>
+              </select>
+              <small id="mode-help"></small>
+            </div>
+          </section>
+
+          <section class="card settings" aria-labelledby="settings-title">
+            <h2 id="settings-title">AI settings</h2>
+            <p class="secondary">Choose the provider that groups your comments and writes the report summary.</p>
+            <div class="field">
+              <label for="provider">Provider</label>
+              <select id="provider"><option value="openai">OpenAI</option><option value="claude">Claude (Anthropic)</option></select>
+            </div>
+            <div class="field">
+              <label for="api-key">API key</label>
+              <div class="field-row">
+                <input id="api-key" type="password" placeholder="Enter your OpenAI API key" autocomplete="off" spellcheck="false">
+                <button id="show-key" type="button" class="button outline" aria-controls="api-key" aria-pressed="false">Show</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="model">Model</label>
+              <div class="field-row">
+                <input id="model" type="text" list="models" placeholder="Select or enter a model ID" autocomplete="off" spellcheck="false">
+                <datalist id="models"></datalist>
+                <button id="load-models" type="button" class="button outline">Load models</button>
+              </div>
+              <div class="activity">
+                <span id="model-spinner" class="spinner" aria-hidden="true" hidden></span>
+                <small id="model-status" role="status"></small>
+              </div>
+            </div>
+            <div class="provider-note">Comment text and reviewer decisions are sent to the selected provider for analysis. Your API key stays in this session.</div>
+          </section>
+        </div>
+        <div class="action-bar">
+          <div class="import-status">
+            <p id="import-error" class="error" role="alert" hidden></p>
+            <div id="import-activity" class="activity" hidden>
+              <span class="spinner" aria-hidden="true"></span>
+              <p id="import-status" class="secondary" role="status"></p>
+            </div>
+            <progress id="import-progress" aria-label="Files read" max="1" value="0" hidden></progress>
+          </div>
+          <button id="process" class="button primary" type="submit">Process comments <span aria-hidden="true">→</span></button>
+        </div>
+      </form>
+    </section>
+
+    <section id="review-screen" aria-labelledby="review-title" hidden>
+      <div class="page-heading review-heading">
+        <div><h1 id="review-title" tabindex="-1">Review comments</h1><p id="review-description"></p></div>
+        <div class="progress-box">
+          <label id="progress-label" for="review-progress"></label>
+          <progress id="review-progress" value="0" max="1"></progress>
+        </div>
+      </div>
+      <div class="review-grid">
+        <aside class="card topics" aria-labelledby="topics-title">
+          <h2 id="topics-title">Topics</h2>
+          <ul id="topic-list"></ul>
+        </aside>
+        <article class="card review-card">
+          <div class="comment-meta">
+            <span id="comment-topic" class="topic-tag"></span>
+            <span id="comment-position" class="secondary"></span>
+          </div>
+          <p id="comment-source" class="source"></p>
+          <h2 id="comment-title" tabindex="-1" class="visually-hidden">Comment</h2>
+          <blockquote id="comment-text"></blockquote>
+          <details id="comment-context-block" hidden>
+            <summary>Source context</summary>
+            <p id="comment-context"></p>
+          </details>
+          <form id="decision-form" novalidate>
+            <fieldset>
+              <legend>Your decision</legend>
+              <div class="choices">
+                <label><input type="radio" name="decision" value="respond"><span>Respond</span></label>
+                <label><input type="radio" name="decision" value="skip"><span>Skip</span></label>
+                <label><input type="radio" name="decision" value="insert"><span>Insert</span></label>
+              </div>
+            </fieldset>
+            <div class="field">
+              <label id="response-label" for="response">Response or comment</label>
+              <textarea id="response" rows="4" placeholder="Write your response, note, or proposed edit…" maxlength="16000"></textarea>
+            </div>
+            <p id="decision-error" class="error" role="alert" hidden></p>
+            <div class="decision-actions">
+              <button id="previous" type="button" class="button outline">← Previous</button>
+              <button id="validate" type="submit" class="button primary">Validate and continue <span aria-hidden="true">→</span></button>
+            </div>
+          </form>
+        </article>
+      </div>
+    </section>
+
+    <section id="report-screen" aria-labelledby="report-title" hidden>
+      <div class="card completion">
+        <div class="completion-mark" aria-hidden="true">✓</div>
+        <h1 id="report-title" tabindex="-1">You have completed your review.</h1>
+        <p id="report-question">Do you want a report?</p>
+        <dl id="decision-totals" class="totals"></dl>
+        <div class="completion-actions">
+          <button id="finish" class="button outline" type="button">No, finish</button>
+          <button id="download" class="button primary" type="button">Yes, download Word report <span aria-hidden="true">↓</span></button>
+        </div>
+        <div class="activity report-activity">
+          <span id="report-spinner" class="spinner" aria-hidden="true" hidden></span>
+          <p id="report-status" role="status" class="secondary"></p>
+        </div>
+        <p id="report-error" role="alert" class="error" hidden></p>
+        <div class="completion-links">
+          <button id="revisit" class="text-button" type="button">Back to decisions</button>
+          <button id="restart" class="text-button" type="button">Start a new review</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
